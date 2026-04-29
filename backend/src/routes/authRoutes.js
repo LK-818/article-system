@@ -3,6 +3,8 @@ const { body } = require('express-validator');
 const authController = require('../controllers/authController');
 const validate = require('../middleware/validate');
 const { auth } = require('../middleware/auth');
+const { preventDuplicateSubmit } = require('../middleware/duplicateSubmit');
+const { loginRateLimit, registerRateLimit, apiRateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -32,13 +34,29 @@ const loginValidation = [
     .notEmpty().withMessage('密码不能为空')
 ];
 
-// 注册
-router.post('/register', registerValidation, validate, authController.register);
+// 注册 - 应用限流和防重复提交
+router.post('/register', 
+  registerRateLimit,
+  preventDuplicateSubmit({ ttl: 5000 }),
+  registerValidation, 
+  validate, 
+  authController.register
+);
 
-// 登录
-router.post('/login', loginValidation, validate, authController.login);
+// 登录 - 应用限流和防重复提交
+router.post('/login', 
+  loginRateLimit,
+  preventDuplicateSubmit({ ttl: 3000 }),
+  loginValidation, 
+  validate, 
+  authController.login
+);
 
 // 获取当前用户信息（需要登录）
-router.get('/me', auth, authController.getCurrentUser);
+router.get('/me', 
+  auth, 
+  apiRateLimit,
+  authController.getCurrentUser
+);
 
 module.exports = router;

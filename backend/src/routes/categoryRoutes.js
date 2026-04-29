@@ -3,6 +3,8 @@ const { body, param } = require('express-validator');
 const categoryController = require('../controllers/categoryController');
 const validate = require('../middleware/validate');
 const { auth } = require('../middleware/auth');
+const { preventDuplicateSubmit } = require('../middleware/duplicateSubmit');
+const { apiRateLimit, strictRateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -27,18 +29,48 @@ const idValidation = [
 ];
 
 // 获取所有分类（公开）
-router.get('/', categoryController.getAllCategories);
+router.get('/', 
+  apiRateLimit,
+  categoryController.getAllCategories
+);
 
 // 获取单个分类（公开）
-router.get('/:id', idValidation, validate, categoryController.getCategoryById);
+router.get('/:id', 
+  apiRateLimit,
+  idValidation, 
+  validate, 
+  categoryController.getCategoryById
+);
 
 // 创建分类（需要登录）
-router.post('/', auth, categoryValidation, validate, categoryController.createCategory);
+router.post('/', 
+  auth,
+  strictRateLimit,
+  preventDuplicateSubmit({ ttl: 5000 }),
+  categoryValidation, 
+  validate, 
+  categoryController.createCategory
+);
 
 // 更新分类（需要登录）
-router.put('/:id', auth, idValidation, categoryValidation, validate, categoryController.updateCategory);
+router.put('/:id', 
+  auth,
+  apiRateLimit,
+  preventDuplicateSubmit({ ttl: 3000 }),
+  idValidation, 
+  categoryValidation, 
+  validate, 
+  categoryController.updateCategory
+);
 
 // 删除分类（需要登录）
-router.delete('/:id', auth, idValidation, validate, categoryController.deleteCategory);
+router.delete('/:id', 
+  auth,
+  apiRateLimit,
+  preventDuplicateSubmit({ ttl: 3000 }),
+  idValidation, 
+  validate, 
+  categoryController.deleteCategory
+);
 
 module.exports = router;
